@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Poll {
+  id        Int          @id @default(autoincrement())
+  question  String       @db.VarChar(255)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  options   PollOption[]
+  votes     Vote[]
+
+  @@index([active, createdAt], map: "idx_polls_active_created_at")
+}
+
+model PollOption {
+  id          Int      @id @default(autoincrement())
+  pollId      Int
+  text        String   @db.VarChar(120)
+  countryName String?  @db.VarChar(80)
+  countryFlag String?  @db.VarChar(12)
+  imageUrl    String?  @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  poll        Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  votes       Vote[]   @relation("VoteOption")
+
+  @@unique([pollId, id], map: "uq_poll_options_poll_id_id")
+  @@unique([pollId, text], map: "uq_poll_options_poll_id_text")
+  @@index([pollId], map: "idx_poll_options_poll_id")
+}
+
+model Vote {
+  id          Int        @id @default(autoincrement())
+  pollId      Int
+  optionId    Int
+  clientToken String?  @db.VarChar(80)
+  createdAt   DateTime   @default(now())
+  poll        Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  option      PollOption @relation("VoteOption", fields: [pollId, optionId], references: [pollId, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([pollId, clientToken], map: "uq_votes_poll_id_client_token")
+  @@index([pollId, createdAt], map: "idx_votes_poll_id_created_at")
+  @@index([pollId, optionId], map: "idx_votes_poll_id_option_id")
+  @@index([optionId, createdAt], map: "idx_votes_option_id_created_at")
+}
